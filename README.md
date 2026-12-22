@@ -1,8 +1,8 @@
 # FMCG Sales Analysis — MySQL Workbench SQL & Excel Dashboard
 
-![MySQL](https://img.shields.io/badge/MySQL-Workbench-orange) ![Excel](https://img.shields.io/badge/Excel-Pivot%20Dashboard-green) ![Dataset](https://img.shields.io/badge/Dataset-Kaggle%20BigMart%20(CC0)-brightgreen)
+![MySQL](https://img.shields.io/badge/MySQL-Workbench-orange) ![Excel](https://img.shields.io/badge/Excel-Formula%20Dashboard-green) ![Dataset](https://img.shields.io/badge/Dataset-Kaggle%20BigMart%20(CC0)-brightgreen)
 
-An end-to-end FMCG (fast-moving consumer goods) retail analysis using the BigMart Sales Data dataset on Kaggle (CC0 — see [Dataset Source](#dataset-source-live-website)). The workflow is **MySQL Workbench + Excel only**: create the schema, import the CSV into a staging table with the Table Data Import Wizard, clean it entirely in SQL, then run 16 analysis queries. An Excel pivot dashboard is included as a companion cross-check.
+An end-to-end FMCG (fast-moving consumer goods) retail analysis using the BigMart Sales Data dataset on Kaggle (CC0 — see [Dataset Source](#dataset-source-live-website)). The workflow is **MySQL Workbench + Excel only**: create the schema, import the CSV into a staging table with the Table Data Import Wizard, clean it entirely in SQL, then run 16 analysis queries. A formula-based Excel dashboard (SUMIF/COUNTIF summaries — no PivotTables) is included as a companion cross-check.
 
 > **New to Workbench?** Follow [`mysql_workbench/WORKBENCH_SETUP_GUIDE.md`](mysql_workbench/WORKBENCH_SETUP_GUIDE.md) step by step — it takes about 10 minutes end to end.
 
@@ -104,7 +104,7 @@ Sales per outlet: Tier 2 ₹2,157,438 (3 outlets) > Tier 3 ₹1,909,188 (4) > Ti
 Correlation summary (SQL Q11 pooled; Q15/Q16 within outlet type/outlet): **MRP ↔ Sales +0.57 pooled and +0.59…+0.74 within every outlet type (robust) · Visibility ↔ Sales −0.13 pooled but −0.01…+0.02 within outlet types (confounded by format, §4) · Weight ↔ Sales +0.01**.
 
 ## Business Recommendations
-1. **Diagnose the grocery format before copying supermarket tactics** — the ₹340 vs ₹2,316–₹3,694 per-row gap is too large to be demand alone; check range, pack sizes and MRP architecture in OUT010/OUT019. Validate any "Type3 effect" (OUT027 is a single outlet) on more outlets before rollout.
+1. **Diagnose the grocery format before copying supermarket tactics** — average sales are ₹340/row in Grocery Stores vs ₹2,316–₹3,694/row in Supermarkets. The data doesn't show why the gap exists; check range, pack sizes and MRP architecture in OUT010/OUT019. Validate any "Type3 effect" (OUT027 is a single outlet) on more outlets before rollout.
 2. **Protect premium distribution** — top items are ₹225+ MRP lines present in 6–9 outlets. But with no cost data, confirm margin before pushing premium mix.
 3. **Make no shelf-space decision from the pooled visibility correlation** — it is confounded by outlet format (§4). If visibility spend is ever on the table, it needs a within-outlet test (matched items or a placement experiment); this observational dataset cannot identify the effect.
 4. **Don't range-plan on fat-content labels** — per-row difference is ~3%.
@@ -126,7 +126,7 @@ QA checks in the SQL prove: 8,523 rows before **and** after cleaning, raw total 
 3. **`02_import_and_clean_data.sql`** — QA counts + `INSERT … SELECT` cleaning into `sales_cleaned`.
 4. **`03_analysis_queries.sql`** — Q1–Q16 (KPIs, category/fat/outlet/tier/size, per-outlet, price bands, pooled visibility quintiles with `NTILE`, Pearson correlations in pure SQL — pooled Q11 and within-outlet-type/outlet Q15/Q16, top items, age cohorts).
 5. **`04_create_views.sql`** — reusable views for Excel/Power BI/Tableau.
-6. **Excel companion** (`excel/FMCG_BigMart_Dashboard.xlsx`) — live `SUMIF/COUNTIF` pivots + dashboard charts on the exported cleaned data (`Data_Cleaned` sheet = export of the MySQL `sales_cleaned` table).
+6. **Excel companion** (`excel/FMCG_BigMart_Dashboard.xlsx`) — formula-based dashboard: live `SUMIF/COUNTIF` summary formulas + charts on the exported cleaned data (`Data_Cleaned` sheet = export of the MySQL `sales_cleaned` table).
 
 ## Repository Structure
 ```
@@ -141,7 +141,7 @@ fmcg-sales-analysis/
 │   ├── 03_analysis_queries.sql              ← Q1–Q16
 │   ├── 04_create_views.sql
 │   └── WORKBENCH_SETUP_GUIDE.md             ← step-by-step Workbench walkthrough
-├── excel/FMCG_BigMart_Dashboard.xlsx        ← pivot dashboard (companion)
+├── excel/FMCG_BigMart_Dashboard.xlsx        ← formula-based Excel dashboard
 ├── sql/results/*.csv                        ← exported MySQL query results
 └── images/*.png                             ← charts for this README
 ```
