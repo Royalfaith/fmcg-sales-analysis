@@ -121,8 +121,11 @@ ORDER BY CASE price_band
     WHEN '<75' THEN 1 WHEN '75-125' THEN 2 WHEN '125-175' THEN 3
     WHEN '175-225' THEN 4 ELSE 5 END;
 
--- Q10. Shelf-visibility quintiles vs sales
---      (counter-intuitive result: highest visibility -> lowest avg sales)
+-- Q10. POOLED shelf-visibility quintiles vs sales — handle with care!
+--      Pooled across outlet types this looks negative (highest quintile
+--      sells least), but that is confounding by outlet format: Grocery
+--      Stores have higher visibility and far lower sales. The within-
+--      outlet-type correlations (Q15/Q16) are ~0. See README section 4.
 WITH ranked AS (
     SELECT item_outlet_sales,
            NTILE(5) OVER (ORDER BY item_visibility) AS vis_quintile
@@ -189,7 +192,8 @@ GROUP BY age_cohort
 ORDER BY age_cohort;
 
 -- Q14. Average visibility & sales by category
---      (is more shelf space actually buying more sales, per category?)
+--      (descriptive only — pooled across outlet types, so confounded
+--       by format; see Q15/Q16 before any shelf-space conclusion)
 SELECT
     item_type,
     COUNT(*)                                  AS rows_n,
@@ -198,3 +202,41 @@ SELECT
 FROM sales_cleaned
 GROUP BY item_type
 ORDER BY avg_visibility DESC;
+
+-- Q15. Visibility-sales correlation WITHIN each outlet type (the confounding check)
+--      Pooled r = -0.13 (Q11), but within every outlet type r is ~0: the pooled
+--      pattern is driven by Grocery Stores (high visibility, low sales), not by
+--      visibility itself. Contrast MRP, whose correlation survives stratification.
+SELECT
+    outlet_type,
+    COUNT(*)                                  AS rows_n,
+    ROUND(AVG(item_visibility), 4)            AS mean_visibility,
+    ROUND(AVG(item_outlet_sales), 0)          AS mean_sales_per_row,
+    ROUND((COUNT(*) * SUM(item_visibility * item_outlet_sales)
+           - SUM(item_visibility) * SUM(item_outlet_sales)) /
+          SQRT((COUNT(*) * SUM(item_visibility * item_visibility)
+           - SUM(item_visibility) * SUM(item_visibility))
+           * (COUNT(*) * SUM(item_outlet_sales * item_outlet_sales)
+           - SUM(item_outlet_sales) * SUM(item_outlet_sales))), 3)
+                                            AS corr_visibility_sales
+FROM sales_cleaned
+GROUP BY outlet_type
+ORDER BY corr_visibility_sales;
+
+-- Q16. Same check within each individual outlet (10 rows, all ~0)
+SELECT
+    outlet_identifier,
+    outlet_type,
+    COUNT(*)                                  AS rows_n,
+    ROUND(AVG(item_visibility), 4)            AS mean_visibility,
+    ROUND(AVG(item_outlet_sales), 0)          AS mean_sales_per_row,
+    ROUND((COUNT(*) * SUM(item_visibility * item_outlet_sales)
+           - SUM(item_visibility) * SUM(item_outlet_sales)) /
+          SQRT((COUNT(*) * SUM(item_visibility * item_visibility)
+           - SUM(item_visibility) * SUM(item_visibility))
+           * (COUNT(*) * SUM(item_outlet_sales * item_outlet_sales)
+           - SUM(item_outlet_sales) * SUM(item_outlet_sales))), 3)
+                                            AS corr_visibility_sales
+FROM sales_cleaned
+GROUP BY outlet_identifier, outlet_type
+ORDER BY corr_visibility_sales;

@@ -42,7 +42,7 @@ compatible.
 1. Open `03_analysis_queries.sql`.
 2. Run **one query at a time**: click inside a query → **⚡ Execute**
    (runs the selected statement), or select the query text and press `Ctrl+Shift+Enter`.
-3. Queries Q1–Q14 answer: KPIs, category/fat/outlet/category-tier/size
+3. Queries Q1–Q16 answer: KPIs, category/fat/outlet/category-tier/size
    performance, per-outlet table, price bands, visibility quintiles,
    SQL-computed correlations, top items, outlet-age cohorts.
 4. *(Optional)* Run `04_create_views.sql` to create views

@@ -2,7 +2,7 @@
 
 ![MySQL](https://img.shields.io/badge/MySQL-Workbench-orange) ![Excel](https://img.shields.io/badge/Excel-Pivot%20Dashboard-green) ![Dataset](https://img.shields.io/badge/Dataset-Kaggle%20BigMart%20(CC0)-brightgreen)
 
-An end-to-end FMCG (fast-moving consumer goods) retail analysis on a **live, published dataset** — no generated/synthetic data. The workflow is **MySQL Workbench + Excel only**: create the schema, import the CSV into a staging table with the Table Data Import Wizard, clean it entirely in SQL, then run 14 analysis queries. An Excel pivot dashboard is included as a companion cross-check.
+An end-to-end FMCG (fast-moving consumer goods) retail analysis using the BigMart Sales Data dataset on Kaggle (CC0 — see [Dataset Source](#dataset-source-live-website)). The workflow is **MySQL Workbench + Excel only**: create the schema, import the CSV into a staging table with the Table Data Import Wizard, clean it entirely in SQL, then run 16 analysis queries. An Excel pivot dashboard is included as a companion cross-check.
 
 > **New to Workbench?** Follow [`mysql_workbench/WORKBENCH_SETUP_GUIDE.md`](mysql_workbench/WORKBENCH_SETUP_GUIDE.md) step by step — it takes about 10 minutes end to end.
 
@@ -17,7 +17,6 @@ An end-to-end FMCG (fast-moving consumer goods) retail analysis on a **live, pub
 | **Grain** | One row = one **item × outlet** combination (1,559 items × 10 outlets, 16 item categories) |
 | **Money** | INR (₹). Total sales = **₹18,591,125** |
 
-This replaced an earlier synthetic version of this project: every number below is computed from the published Kaggle file.
 
 ### Columns
 `Item_Identifier`, `Item_Weight`, `Item_Fat_Content`, `Item_Visibility`, `Item_Type`, `Item_MRP`, `Outlet_Identifier`, `Outlet_Establishment_Year`, `Outlet_Size`, `Outlet_Location_Type`, `Outlet_Type`, `Item_Outlet_Sales`
@@ -78,16 +77,21 @@ Per-row averages are tightly bunched (₹1,926–₹2,374 across all 16 categori
 
 Top-10 items by total sales are all premium-MRP items (₹225–₹263) carried by 6–9 outlets — e.g. **FDY55** (Fruits & Vegetables) ₹42,662 total.
 
-### 4. Shelf visibility does NOT buy sales here (correlation −0.13)
-| Visibility Quintile | Avg Sales / Row |
-|---|---:|
-| Q1 (lowest) | ₹2,353 |
-| Q2 | ₹2,243 |
-| Q3 | ₹2,232 |
-| Q4 | ₹2,291 |
-| Q5 (highest) | **₹1,787** |
+### 4. Visibility vs sales: a confounding example — pooled −0.13, within-format ≈ 0
 
-![Avg sales by visibility](images/avg_sales_by_visibility.png)
+Pooled across all outlets, visibility and sales correlate at **−0.13**, and pooled visibility quintiles decline from ₹2,353/row (Q1) to ₹1,787/row (Q5). **That pooled pattern is an artifact of outlet format, not a shelf-space effect.** Grocery Stores have much higher average visibility (0.109 vs 0.063–0.066 for supermarkets) *and* far lower sales (₹340/row vs ₹1,995–₹3,694) — mixing the two format groups creates a negative pooled correlation *between* groups. **Within each outlet type the correlation is essentially zero:**
+
+| Outlet Type | Rows | Mean Visibility | Mean Sales / Row | Within-Type Correlation |
+|---|---:|---:|---:|---:|
+| Grocery Store | 1,083 | 0.109 | ₹340 | +0.018 |
+| Supermarket Type1 | 5,577 | 0.065 | ₹2,316 | −0.013 |
+| Supermarket Type2 | 928 | 0.066 | ₹1,995 | +0.007 |
+| Supermarket Type3 | 935 | 0.063 | ₹3,694 | −0.012 |
+| **Pooled (all outlets)** | **8,523** | **0.070** | **₹2,181** | **−0.134** |
+
+![Visibility correlation pooled vs within outlet type](images/visibility_correlation_by_outlet_type.png)
+
+Within individual outlets the correlations are likewise scattered around zero (−0.05 to +0.04; SQL Q16). Conclusion: this observational dataset provides **no evidence that visibility raises or lowers sales either way** — a visibility effect is not identified once outlet format is accounted for. (Contrast MRP in §3: its correlation *survives* stratification at +0.59 to +0.74 within every outlet type.)
 
 ### 5. Fat content is a wash
 Regular averages ₹2,225/row vs Low Fat ₹2,158 (+3%), while Low Fat is 64.7% of rows and 64.0% of sales. The label itself is not a sales lever in this data.
@@ -97,12 +101,12 @@ Sales per outlet: Tier 2 ₹2,157,438 (3 outlets) > Tier 3 ₹1,909,188 (4) > Ti
 
 ![Sales per outlet by location](images/sales_per_outlet_by_location.png)
 
-Correlation summary (SQL Q11, computed in pure SQL): **MRP ↔ Sales +0.57 · Visibility ↔ Sales −0.13 · Weight ↔ Sales +0.01**.
+Correlation summary (SQL Q11 pooled; Q15/Q16 within outlet type/outlet): **MRP ↔ Sales +0.57 pooled and +0.59…+0.74 within every outlet type (robust) · Visibility ↔ Sales −0.13 pooled but −0.01…+0.02 within outlet types (confounded by format, §4) · Weight ↔ Sales +0.01**.
 
 ## Business Recommendations
 1. **Diagnose the grocery format before copying supermarket tactics** — the ₹340 vs ₹2,316–₹3,694 per-row gap is too large to be demand alone; check range, pack sizes and MRP architecture in OUT010/OUT019. Validate any "Type3 effect" (OUT027 is a single outlet) on more outlets before rollout.
 2. **Protect premium distribution** — top items are ₹225+ MRP lines present in 6–9 outlets. But with no cost data, confirm margin before pushing premium mix.
-3. **Audit shelf-space allocation** — if visibility spend isn't converting (Q5 sells least), test reallocation away from low-selling high-visibility lines instead of buying more visibility blindly.
+3. **Make no shelf-space decision from the pooled visibility correlation** — it is confounded by outlet format (§4). If visibility spend is ever on the table, it needs a within-outlet test (matched items or a placement experiment); this observational dataset cannot identify the effect.
 4. **Don't range-plan on fat-content labels** — per-row difference is ~3%.
 5. **Fix data capture**: record `Outlet_Size` for OUT010/OUT017/OUT045, capture Item_Weight at source, and add transaction **date, quantity and cost** in future collection — without them, trends and profitability cannot be analysed.
 
@@ -120,7 +124,7 @@ QA checks in the SQL prove: 8,523 rows before **and** after cleaning, raw total 
 1. **`01_create_database_and_tables.sql`** — database `fmcg_bigmart`, `sales_staging` (import target) + `sales_cleaned` (with generated columns `outlet_age_2013`, `price_band`).
 2. **Import** `data/raw/bigmart_sales_train_raw.csv` into `sales_staging` via the **Table Data Import Wizard** (see guide).
 3. **`02_import_and_clean_data.sql`** — QA counts + `INSERT … SELECT` cleaning into `sales_cleaned`.
-4. **`03_analysis_queries.sql`** — Q1–Q14 (KPIs, category/fat/outlet/tier/size, per-outlet, price bands, visibility quintiles with `NTILE`, Pearson correlations in pure SQL, top items, age cohorts).
+4. **`03_analysis_queries.sql`** — Q1–Q16 (KPIs, category/fat/outlet/tier/size, per-outlet, price bands, pooled visibility quintiles with `NTILE`, Pearson correlations in pure SQL — pooled Q11 and within-outlet-type/outlet Q15/Q16, top items, age cohorts).
 5. **`04_create_views.sql`** — reusable views for Excel/Power BI/Tableau.
 6. **Excel companion** (`excel/FMCG_BigMart_Dashboard.xlsx`) — live `SUMIF/COUNTIF` pivots + dashboard charts on the exported cleaned data (`Data_Cleaned` sheet = export of the MySQL `sales_cleaned` table).
 
@@ -134,7 +138,7 @@ fmcg-sales-analysis/
 ├── mysql_workbench/
 │   ├── 01_create_database_and_tables.sql
 │   ├── 02_import_and_clean_data.sql
-│   ├── 03_analysis_queries.sql              ← Q1–Q14
+│   ├── 03_analysis_queries.sql              ← Q1–Q16
 │   ├── 04_create_views.sql
 │   └── WORKBENCH_SETUP_GUIDE.md             ← step-by-step Workbench walkthrough
 ├── excel/FMCG_BigMart_Dashboard.xlsx        ← pivot dashboard (companion)
@@ -143,7 +147,7 @@ fmcg-sales-analysis/
 ```
 
 ## How to Run
-**MySQL Workbench:** follow `mysql_workbench/WORKBENCH_SETUP_GUIDE.md` — run `01` → import CSV into `sales_staging` with the Table Data Import Wizard → run `02` (cleaning) → run `03` (Q1–Q14) / `04` (views).
+**MySQL Workbench:** follow `mysql_workbench/WORKBENCH_SETUP_GUIDE.md` — run `01` → import CSV into `sales_staging` with the Table Data Import Wizard → run `02` (cleaning) → run `03` (Q1–Q16) / `04` (views).
 
 **Excel:** open `excel/FMCG_BigMart_Dashboard.xlsx` → Dashboard sheet (all values are formulas on the exported `Data_Cleaned` sheet).
 
@@ -152,7 +156,7 @@ fmcg-sales-analysis/
 - **No quantity or cost** → `Item_Outlet_Sales` mixes price and volume; revenue ≠ profit, and no margin analysis is possible.
 - **Only 10 outlets** (1× Type2, 1× Type3): format effects are confounded with individual outlets — treat Type2/Type3 and tier comparisons as single-outlet observations.
 - `Item_Fat_Content` is recorded even for non-food (Household, Health & Hygiene), so fat splits are noisy outside food categories.
-- Correlations (esp. visibility −0.13, MRP +0.57) are observational — confounding by category/outlet/format is likely; do not read them causally.
+- Pooled correlations are observational and can be confounded: visibility −0.13 pooled becomes ≈0 within outlet types (§4), while MRP +0.57 remains +0.59…+0.74 within types (and is partly mechanical — sales values embed price, and there is no quantity field). Do not read any of them causally without a design that isolates the effect.
 
 ---
 *Source: Kaggle BigMart Sales Data (CC0) — https://www.kaggle.com/datasets/brijbhushannanda1979/bigmart-sales-data · Total cross-checked: raw CSV = SQL cleaned = Excel = ₹18,591,125.41*

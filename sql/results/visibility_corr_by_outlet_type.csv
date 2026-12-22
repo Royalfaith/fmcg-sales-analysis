@@ -1,0 +1,5 @@
+outlet_type,n,mean_visibility,mean_sales,corr_visibility_sales
+Supermarket Type1,5577,0.065,2316.0,-0.013
+Supermarket Type3,935,0.0631,3694.0,-0.012
+Supermarket Type2,928,0.066,1995.0,0.007
+Grocery Store,1083,0.1087,340.0,0.018
